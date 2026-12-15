@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Crowded Sky V7 — Companion</title>
+<style>
+/* Crowded Sky V7 companion: the record card exactly as the V7 display draws it.
+   Black & white, every letter in the piece's 3x5 square-bit face, drawn on whole pixels. */
+@font-face{font-family:'Departure Mono';src:url('/crowded-sky/fonts/DepartureMono-Regular.woff2') format('woff2');font-display:block}
+*{margin:0;padding:0;box-sizing:border-box}
+/* easier reading: what people read in a hurry (the name, the values, the story) is set in Departure Mono, a pixel font on a square
+   grid like the piece's own face but with full-size letters and lower case; short labels, the badge and the timeline keep the 3x5 face */
+.df{font-family:'Departure Mono',monospace;-webkit-font-smoothing:none;font-smooth:never;line-height:1.25;letter-spacing:0;overflow-wrap:anywhere}
+#sat-name.df{font-size:33px;line-height:1.1} .field-value.df{font-size:22px} #note.df{font-size:16.5px;line-height:1.45}
+#sat-norad.df,#sim-year.df{font-size:16.5px} #collision-warning.df{font-size:16.5px} #proj-warning.df{font-size:16.5px}
+html,body{width:100%;background:#0f0f0f;color:rgb(232,232,232);font-family:'Courier New',monospace;overflow-x:hidden}
+body{min-height:100vh;min-height:100dvh;padding:max(1.4rem, env(safe-area-inset-top)) 1.25rem max(1rem, env(safe-area-inset-bottom));display:flex;flex-direction:column}
+svg{display:block;image-rendering:pixelated;shape-rendering:crispEdges}
+#waiting{flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px;color:rgba(232,232,232,.35)}
+#waiting-dots span{display:inline-block;width:4px;height:4px;background:rgba(232,232,232,.25);margin-right:6px;animation:wdot 1.4s steps(2) infinite}
+#waiting-dots span:nth-child(2){animation-delay:.2s} #waiting-dots span:nth-child(3){animation-delay:.4s}
+@keyframes wdot{0%,100%{opacity:.15}50%{opacity:.8}}
+#sat-data{display:none;flex-direction:column;flex:0 0 auto}
+#top-row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:22px}
+#type-badge{border:1px solid;padding:5px 7px;line-height:0}
+#type-badge.gov{background:rgb(240,240,240);color:#000;border-color:rgb(240,240,240)}
+#type-badge.priv{background:#000;color:rgb(200,200,200);border-color:rgb(200,200,200)}
+#type-badge.debris{background:rgb(28,28,28);color:rgb(215,215,218);border-color:rgba(215,215,218,.85);border-style:dashed}
+#sim-year{color:rgba(232,232,232,.55);flex:0 0 auto;text-align:right}
+#sat-name{color:rgba(232,232,232,.96);margin-bottom:10px}
+#sat-norad{color:rgba(232,232,232,.45);margin-bottom:26px}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 18px;border-top:1px solid rgba(232,232,232,.10);padding-top:24px}
+.field{min-width:0} .field.w2{grid-column:span 2}
+.field-label{color:rgba(232,232,232,.42);margin-bottom:7px}
+.field-value{color:rgba(232,232,232,.88)}
+#collision-warning{color:rgba(232,232,232,.8);border:1px solid rgba(232,232,232,.28);padding:10px 12px;margin-top:26px;display:none;align-self:flex-start}
+.fields.data{margin-top:30px}
+#proj-warning{color:rgba(232,232,232,.55);margin-top:18px;display:none}
+#note{color:rgba(232,232,232,.6);border-top:1px solid rgba(232,232,232,.10);margin-top:26px;padding-top:22px;display:none}
+/* while the screen moves on to its next object: a status bar over the bottom of the old card */
+#tracking{position:fixed;left:0;right:0;bottom:calc(105px + env(safe-area-inset-bottom));z-index:5;display:flex;align-items:center;justify-content:center;gap:10px;padding:12px 1.25rem max(12px, env(safe-area-inset-bottom));background:#0f0f0f;border-top:1px solid rgba(232,232,232,.14);color:rgba(232,232,232,.85);transform:translateY(100%);transition:transform .35s steps(5)}
+#tracking.on{transform:none}
+#tracking .tdots span{display:inline-block;width:4px;height:4px;background:rgba(232,232,232,.6);margin-right:5px;animation:wdot 1.4s steps(2) infinite}
+#tracking .tdots span:nth-child(2){animation-delay:.2s} #tracking .tdots span:nth-child(3){animation-delay:.4s}
+body.tracking #sat-data{opacity:.82;transition:opacity .6s}
+#footer{margin-top:auto;padding-top:32px;padding-bottom:44px;color:rgba(232,232,232,.18)}
+/* the sky's date: a timeline fixed along the bottom, Sputnik to the projected end, the marker drawn like the display's date marker */
+#timeline{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#0f0f0f;border-top:1px solid rgba(232,232,232,.10);padding:10px 1.25rem max(12px, env(safe-area-inset-bottom));color:rgb(232,232,232)}
+#tl-wrap{position:relative;height:46px}
+#nav{display:flex;align-items:center;justify-content:space-between;height:30px;margin:-2px 0 6px}
+#nav button{background:none;border:1px solid rgba(232,232,232,.35);color:rgb(232,232,232);width:44px;height:30px;display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#nav button:disabled{opacity:.18;cursor:default}
+#nav button.new{border-color:rgba(232,232,232,.9)}
+#nav-label{line-height:0;color:rgba(232,232,232,.6);display:flex;align-items:center;gap:8px}
+#nav-label.trk{color:rgba(232,232,232,.95)}
+#nav-label .tdots span{display:inline-block;width:3px;height:3px;background:rgba(232,232,232,.6);margin-right:4px;animation:wdot 1.4s steps(2) infinite}
+#nav-label .tdots span:nth-child(2){animation-delay:.2s} #nav-label .tdots span:nth-child(3){animation-delay:.4s}
+#tl-wrap svg.track{position:absolute;left:0;top:0}
+#tl-wrap .lab{position:absolute;line-height:0}
+body.tracking #tl-marker{animation:wdot 1.4s steps(2) infinite}
+body{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.new-data{animation:fadeIn .6s steps(4) forwards}
+</style>
+</head>
+<body>
+
+<!-- Waiting for first target lock -->
+<div id="waiting">
+  <div id="waiting-label" data-t="AWAITING TARGET"></div>
+  <div id="waiting-dots"><span></span><span></span><span></span></div>
+</div>
+
+<!-- Satellite data — hidden until first target arrives -->
+<div id="sat-data">
+  <div id="top-row">
+    <div id="type-badge" class="gov" data-t="GOVERNMENT"></div>
+    <div id="sim-year" data-t=""></div>
+  </div>
+  <div id="sat-name" data-t="—"></div>
+  <div id="sat-norad" data-t=""></div>
+
+  <!-- in order of interest: what it is, whose, when; its story; then the orbital numbers -->
+  <div class="fields">
+    <div class="field w2"><div class="field-label">Purpose</div><div class="field-value" id="f-purpose" data-t="—"></div></div>
+    <div class="field w2"><div class="field-label">Country / Operator</div><div class="field-value" id="f-country" data-t="—"></div></div>
+    <div class="field w2"><div class="field-label">Launched</div><div class="field-value" id="f-launched" data-t="—"></div></div>
+  </div>
+
+  <div id="note" data-t=""></div>
+  <div id="collision-warning" data-t=""></div>
+  <div id="proj-warning" data-t=""></div>
+
+  <div class="fields data">
+    <div class="field"><div class="field-label">Altitude</div><div class="field-value" id="f-alt" data-t="—"></div></div>
+    <div class="field"><div class="field-label">Time per Orbit</div><div class="field-value" id="f-period" data-t="—"></div></div>
+    <div class="field"><div class="field-label">Tilt to Equator</div><div class="field-value" id="f-inc" data-t="—"></div></div>
+    <div class="field"><div class="field-label">Orbit Shape (0 = circle)</div><div class="field-value" id="f-ecc" data-t="—"></div></div>
+    <div class="field"><div class="field-label">Equator Crossing</div><div class="field-value" id="f-raan" data-t="—"></div></div>
+    <div class="field orb"><div class="field-label">Position in Orbit</div><div class="field-value" id="f-m0" data-t="—"></div></div>
+    <div class="field orb"><div class="field-label">Orbits per Day</div><div class="field-value" id="f-mm" data-t="—"></div></div>
+    <div class="field w2 orb"><div class="field-label">Measured</div><div class="field-value" id="f-epoch" data-t="—"></div></div>
+  </div>
+</div>
+
+
+
+<div id="timeline" aria-label="The date the sky is showing">
+  <div id="nav"><button id="nav-prev" aria-label="Previous object" disabled><svg width="10" height="12" viewBox="0 0 10 12" shape-rendering="crispEdges"><path fill="currentColor" d="M8 0h2v12H8zM6 2h2v8H6zM4 4h2v4H4zM2 5h2v2H2z"/></svg></button><div id="nav-label"></div><button id="nav-next" aria-label="Back to the object on the screen now" disabled><svg width="10" height="12" viewBox="0 0 10 12" shape-rendering="crispEdges"><path fill="currentColor" d="M0 0h2v12H0zM2 2h2v8H2zM4 4h2v4H4zM6 5h2v2H6z"/></svg></button></div>
+  <div id="tl-wrap"></div>
+</div>
+
+<div id="footer"></div>
+
+<script>
+const WORKER_URL = 'https://crowded-sky.ashleyzelinskie-website.workers.dev';
+
+let lastUpdated = null;
+let isFirstLoad = true;
+
+function animateNewData(){
+  const nameEl = document.getElementById('sat-name');
+  nameEl.classList.remove('new-data');
+  void nameEl.offsetWidth;
+  nameEl.classList.add('new-data');
+}
+
+
+// ── the piece's 3x5 square-bit face (Heft's HEX glyphs, extended), drawn as whole-pixel SVG ──
+const G={'0':'111101101101111','1':'010110010010111','2':'111001111100111','3':'111001111001111','4':'101101111001001','5':'111100111001111','6':'111100111101111','7':'111001001001001','8':'111101111101111','9':'111101111001111',
+  A:'111101111101101',B:'110101110101110',C:'111100100100111',D:'110101101101110',E:'111100111100111',F:'111100111100100',G:'111100101101111',H:'101101111101101',I:'111010010010111',J:'001001001101111',
+  K:'101101110101101',L:'100100100100111',M:'101111111101101',N:'111101101101101',O:'111101101101111',P:'111101111100100',Q:'111101101111001',R:'110101110101101',S:'111100111001111',T:'111010010010010',
+  U:'101101101101111',V:'101101101101010',W:'101101111111101',X:'101101010101101',Y:'101101010010010',Z:'111001010100111',
+  '.':'000000000000010',',':'000000000010100',':':'000010000010000',';':'000010000010100','-':'000000111000000','—':'000000111000000','–':'000000111000000','+':'000010111010000',
+  '/':'001001010100100','(':'010100100100010',')':'010001001001010','=':'000111000111000','°':'010101010000000','·':'000000010000000','%':'101001010100101','&':'010101010101011',
+  "'":'010010000000000','"':'101101000000000','?':'111001010000010','!':'010010010000010','#':'101111101111101','_':'000000000000111','<':'001010100010001','>':'100010001010100',
+  '*':'000101010101000','~':'000011110000000','→':'000001111001000','⚠':'010101101111111','⬤':'000111111111000'};
+const ADV=4, SP=3;
+const bw=(t)=>{ let x=0; for(const ch of t.toUpperCase()) x+=(ch===' '||ch===' ')?SP:ADV; return Math.max(0,x-1); };
+function bits(lines,u){ let r='',W=1; lines.forEach((t,li)=>{ let x=0; const y0=li*7; for(const ch of t.toUpperCase()){ if(ch===' '||ch===' '){ x+=SP; continue; } const g=G[ch]; if(g) for(let i=0;i<15;i++) if(g[i]==='1') r+='<rect x="'+(x+i%3)+'" y="'+(y0+Math.floor(i/3))+'" width="1" height="1"/>'; x+=ADV; } W=Math.max(W,x-1); });
+  const H=lines.length*7-2; return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" width="'+(W*u)+'" height="'+(H*u)+'" fill="currentColor">'+r+'</svg>'; }
+function wrap(t,u,maxPx){ const max=Math.floor((maxPx/u+1)/ADV); const out=[]; let cur='';
+  for(const w of t.split(' ')){ const n=cur?cur+' '+w:w; if(bw(n)<=max*ADV-1||!cur) cur=n; else { out.push(cur); cur=w; } } if(cur) out.push(cur); return out; }
+// sizes in css px per bit; the first that fits the screen wins (whole pixels only)
+const STEPS=[{name:5,val:3,lab:2,small:2,badge:2},{name:4,val:3,lab:2,small:2,badge:2},{name:4,val:2,lab:2,small:2,badge:2},{name:3,val:2,lab:1,small:1,badge:2}];
+let step=0;
+function sizeOf(el){ const z=STEPS[step];
+  if(el.id==='sat-name') return z.name; if(el.id==='type-badge'||el.id==='sim-year') return z.badge;
+  if(el.classList.contains('field-label')) return z.lab; if(el.classList.contains('field-value')) return z.val; return z.small; }
+const TXT=(el)=>el.id==='sat-name'||el.id==='sat-norad'||el.id==='sim-year'||el.id==='note'||el.id==='collision-warning'||el.id==='proj-warning'||el.classList.contains('field-value');
+function draw(el){ const t=(el.dataset.t||'').replace(/\s+/g,' ').trim(); if(!t){ el.innerHTML=''; return; }
+  if(TXT(el)){ el.classList.add('df'); el.textContent=t; return; }
+  let u=sizeOf(el); const full=document.getElementById('sat-data').clientWidth||document.body.clientWidth-40;
+  const maxPx=Math.max(40, el.id==='sim-year' ? full-document.getElementById('type-badge').offsetWidth-16
+    : (el.id==='type-badge'||el.id==='collision-warning'||el.id==='tracking-label') ? full-30 : (el.clientWidth || el.parentElement.clientWidth));
+  while(u>1 && Math.max(...t.split(' ').map(bw))*u>maxPx) u--;
+  el.innerHTML=bits(el.id==='type-badge'?[t]:wrap(t,u,maxPx),u); }
+function drawAll(){ document.querySelectorAll('[data-t]').forEach(draw); draw(document.getElementById('sim-year')); }
+const fits=()=>document.documentElement.scrollHeight<=window.innerHeight+1;
+function fitToScreen(){ for(step=0; step<3; step++){ drawAll(); if(fits()) return; } step=1; drawAll(); }
+document.querySelectorAll('.field-label').forEach(e=>{ e.dataset.t=e.textContent; e.textContent=''; });
+
+window.addEventListener('resize', ()=>setTimeout(fitToScreen,60));
+window.addEventListener('orientationchange', ()=>setTimeout(fitToScreen, 300));
+
+function set(id, text){ document.getElementById(id).dataset.t = text; }
+
+// ── the timeline: where the sky is in time ──
+const TL0 = Date.UTC(1957, 9, 4), TL1 = Date.UTC(2036, 10, 17);
+let skyDate = null;   // {ms, label}
+let tlShow = null, tlAnim = 0;   // the date the timeline is showing while it scrolls to the sky's
+function drawTimeline(){
+  const wrap = document.getElementById('tl-wrap'), W = Math.max(120, wrap.clientWidth), now = Date.now();
+  const PADX = 7, fx = (ms) => PADX + Math.round(Math.max(0, Math.min(1, (ms - TL0) / (TL1 - TL0))) * (W - 1 - 2 * PADX));   // room for the marker at either end
+  const Y = 30; let r = '';
+  const xn = fx(now);
+  r += '<rect x="' + PADX + '" y="' + Y + '" width="' + (xn + 1 - PADX) + '" height="1" fill="rgba(232,232,232,.75)"/>';                         // the past: solid
+  for (let x = xn + 1; x < W - PADX; x += 6) r += '<rect x="' + x + '" y="' + Y + '" width="3" height="1" fill="rgba(232,232,232,.5)"/>';   // projected: dashed
+  for (let y = 1960; y <= 2030; y += 10) { const x = fx(Date.UTC(y, 0, 1)); r += '<rect x="' + x + '" y="' + (Y + 1) + '" width="1" height="4" fill="rgba(232,232,232,.45)"/>'; }
+  r += '<rect x="' + xn + '" y="' + (Y - 4) + '" width="1" height="9" fill="rgba(232,232,232,.9)"/>';                                // now
+  let html = '<svg class="track" width="' + W + '" height="46" viewBox="0 0 ' + W + ' 46">' + r;
+  const sd = skyDate && tlShow != null ? { ms: tlShow, label: tlShow === skyDate.ms ? skyDate.label : new Date(tlShow).toISOString().slice(0, 10) } : skyDate;
+  if (sd) { const x = fx(sd.ms);   // where the sky is: a thin line from the track up to the date
+    html += '<rect id="tl-marker" x="' + x + '" y="11" width="1" height="' + (Y + 5 - 11) + '" fill="rgba(232,232,232,.95)"/>'; }
+  html += '</svg>';
+  const lab = (t, x, top, op, anchor) => { const w = bw(t); const left = anchor === 'r' ? x - w + 1 : anchor === 'c' ? x - Math.floor(w / 2) : x;
+    return '<div class="lab" style="left:' + Math.max(0, Math.min(W - w, left)) + 'px;top:' + top + 'px;color:rgba(232,232,232,' + op + ')">' + bits([t], 1) + '</div>'; };
+  html += lab('1957', PADX, 38, .45, 'l') + lab('2036', W - 1 - PADX, 38, .45, 'r') + lab('2026', xn, 38, .6, 'c');
+  if (sd) html += lab(sd.label, fx(sd.ms), 4, .95, 'c');
+  wrap.innerHTML = html;
+}
+function setSkyDate(data){
+  let ms = null, label = null;
+  if (data && /^\d{4}-\d{2}-\d{2}$/.test(String(data.sim_date || ''))) { ms = Date.parse(data.sim_date + 'T00:00:00Z'); label = data.sim_date; }
+  else if (data && data.sim_year) { ms = Date.UTC(data.sim_year, 6, 1); label = String(data.sim_year); }
+  if (ms != null && isFinite(ms)) skyDate = { ms, label };
+  scrollTimeline();
+}
+function scrollTimeline(){   // glide from where the timeline was to the new date, counting the date as it goes
+  cancelAnimationFrame(tlAnim);
+  if (!skyDate || tlShow == null || tlShow === skyDate.ms) { tlShow = skyDate ? skyDate.ms : null; drawTimeline(); return; }
+  const a = tlShow, b = skyDate.ms, dur = Math.min(2200, 700 + Math.abs(b - a) / (TL1 - TL0) * 3000), t0 = performance.now();
+  const step = (t) => { const u = Math.min(1, (t - t0) / dur), e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+    tlShow = u < 1 ? a + (b - a) * e : b; drawTimeline(); if (u < 1) tlAnim = requestAnimationFrame(step); };
+  tlAnim = requestAnimationFrame(step);
+}
+window.addEventListener('resize', () => setTimeout(drawTimeline, 60));
+
+
+function updateDisplay(data){
+  if(!data) return;
+
+  // Reveal data view, hide waiting state
+  document.getElementById('waiting').style.display = 'none';
+  document.getElementById('sat-data').style.display = 'flex';
+
+  // Type badge. v5 sends projected:true; the other tests keep older feeds working.
+  const badge = document.getElementById('type-badge');
+  const isProjected = data.projected === true
+    || /^PROJ-/.test(String(data.norad || ''))
+    || /PROJECTED/.test(String(data.purpose || '') + String(data.classification || ''));
+  // V7: no separate projected look; a projection takes the public/private designation the display gives it
+  const cls = String(data.classification || '');
+  const isDeb = data.type === 2 || /DEBRIS/.test(cls);
+  const isGov = !isDeb && (isProjected ? /STATE/.test(cls) : data.type === 1);
+  badge.className = isDeb ? 'debris' : isGov ? 'gov' : 'priv';
+  badge.dataset.t = isDeb ? 'DEBRIS' : isGov ? 'GOVERNMENT' : 'COMMERCIAL';
+
+  set('sat-name', data.name || '—');
+  set('sat-norad', isProjected
+    ? 'NOT YET CATALOGUED' + (data.constellation ? ' · ' + data.constellation : '')
+    : (data.norad ? 'CATALOGUE NO. ' + data.norad : ''));
+  set('f-purpose',  data.purpose || '—');
+  set('f-country',  data.country || '—');
+  set('f-launched', data.launched || '—');
+  set('f-alt',      data.alt ? data.alt.toLocaleString() + ' km' : '—');
+  set('f-period',   data.period ? data.period + ' min' : '—');
+  set('f-inc',      data.inc != null && data.inc !== '' ? data.inc + '°' : '—');
+  set('f-ecc',      data.ecc || '—');
+  set('f-raan',     data.raan ? data.raan + '°' : '—');
+
+  const hasOrb = !!(data.mm || data.m0 || data.epoch);
+  document.querySelectorAll('.field.orb').forEach(el => el.style.display = hasOrb ? '' : 'none');
+  set('f-mm',    data.mm || '—');
+  set('f-m0',    data.m0 ? data.m0 + '°' : '—');
+  set('f-epoch', data.epoch || '—');
+
+  const collEl = document.getElementById('collision-warning');
+  if(data.warning){ collEl.dataset.t = '⚠ ' + data.warning; collEl.style.display = 'block'; }
+  else { collEl.style.display = 'none'; }
+
+  const noteEl = document.getElementById('note');
+  noteEl.dataset.t = data.note || '';
+  noteEl.style.display = data.note ? 'block' : 'none';
+
+  const pw=document.getElementById('proj-warning'); pw.dataset.t = isProjected ? (data.notice || 'THIS OBJECT DOES NOT EXIST YET') : ''; pw.style.display = isProjected ? 'block' : 'none';
+
+  if(data.sim_year){
+    const yr = data.sim_year;
+    const nowYr = new Date().getFullYear();
+    set('sim-year', yr > nowYr ? 'PROJECTED · ' + yr : yr < nowYr ? 'HISTORICAL · ' + yr : 'PRESENT · ' + yr);
+  }
+
+  fitToScreen();
+  if(!isFirstLoad) animateNewData();
+  isFirstLoad = false;
+}
+
+// ── back one: the card that was showing just before (only that one is kept)
+const cards = { prev: null, cur: null }; let viewing = 'cur';
+function navUI(){
+  const p = document.getElementById('nav-prev'), n = document.getElementById('nav-next'), l = document.getElementById('nav-label');
+  p.disabled = !(viewing === 'cur' && cards.prev); n.disabled = viewing !== 'prev';
+  const trk = document.body.classList.contains('tracking'); l.classList.toggle('trk', trk);
+  l.innerHTML = trk ? bits(['TRACKING NEW OBJECT'], 2) + '<span class="tdots" aria-live="polite"><span></span><span></span><span></span></span>'
+    : viewing === 'prev' ? bits(['PREVIOUS OBJECT'], 2) : '';
+}
+function arrive(data){                 // a new card from the screen
+  cards.prev = cards.cur; cards.cur = data; lastUpdated = data.updated_at; setSkyDate(data);
+  if (viewing === 'cur') updateDisplay(data); else document.getElementById('nav-next').classList.add('new');
+  navUI();
+}
+document.getElementById('nav-prev').addEventListener('click', () => { if (!cards.prev) return; viewing = 'prev'; updateDisplay(cards.prev); navUI(); });
+document.getElementById('nav-next').addEventListener('click', () => { viewing = 'cur'; document.getElementById('nav-next').classList.remove('new'); if (cards.cur) updateDisplay(cards.cur); navUI(); });
+
+// Ask the Worker only when a new target is due, so a phone makes about one request per
+// target (~every 32 s) instead of one every 5 s; the Worker's free plan allows
+// 100,000 requests a day. Stop while hidden (phone locked, tab in background); ask at
+// once when the page is shown again.
+//  - The Worker sends next_in: ms until the gallery screen is expected to pick its next
+//    target. Ask just after that; if it's late (an extra date slide), retry soon, then
+//    back off to every 30 s (screen switched off).
+//  - Older Worker without next_in: targets are at least 28 s apart (inspect 14–22 s +
+//    zoom out, date slide, lock, zoom in 14.1 s), so after seeing a change wait 26 s,
+//    then ask every 4 s until the next one; back off if nothing changes for a while.
+const POLL_MS = 4000, AFTER_CHANGE_MS = 26000, SLACK_MS = 1200, JITTER_MS = 1000, MAX_WAIT_MS = 30000;
+let pollTimer = null, misses = 0, errors = 0;
+function schedulePoll(ms){ clearTimeout(pollTimer); if(!document.hidden) pollTimer = setTimeout(poll, ms); }
+document.addEventListener('visibilitychange', ()=>{
+  if(document.hidden) clearTimeout(pollTimer);
+  else { isFirstChange = true; misses = 0; schedulePoll(0); }   // a change seen after a pause can be old
+});
+
+function nextDelay(data, changed){
+  const jitter = Math.random() * JITTER_MS;
+  if(data && typeof data.next_in === 'number' && isFinite(data.next_in)){
+    if(data.next_in > 0){ misses = 0; return Math.min(data.next_in, 10*60000) + SLACK_MS + jitter; }
+    misses++;                                   // overdue: the screen hasn't moved on yet
+    return Math.min(MAX_WAIT_MS, 3000 * Math.pow(1.5, misses - 1)) + jitter;
+  }
+  if(changed && !isFirstChange){ misses = 0; return AFTER_CHANGE_MS + jitter; }
+  misses++;
+  return (misses <= 8 ? POLL_MS : Math.min(MAX_WAIT_MS, POLL_MS * Math.pow(1.5, misses - 8))) + jitter * 0.5;
+}
+
+// The screen sends a card as it arrives on an object; about 14 s before the next card is due it zooms
+// out, slides the date, locks and zooms in. The old card stays up (people are still reading it) and a
+// status bar says the screen is tracking a new object until the new card arrives.
+const MOVE_ON_MS = 14100; let trackTimer = null;
+function tracking(on){ clearTimeout(trackTimer); document.body.classList.toggle('tracking', on); navUI(); }   // shown between the arrows
+function scheduleTracking(data){ tracking(false);
+  if(data && typeof data.next_in === 'number' && isFinite(data.next_in)) trackTimer = setTimeout(()=>tracking(true), Math.max(0, data.next_in - MOVE_ON_MS));
+  else trackTimer = setTimeout(()=>tracking(true), 16000); }
+let isFirstChange = true;   // the first card a phone sees says nothing about when the next one is due
+async function poll(){
+  let delay;
+  try{
+    const r = await fetch(`${WORKER_URL}/target`, {cache:'no-store'});
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+    const data = await r.json();
+    const changed = !!(data && (data.updated_at !== lastUpdated || isFirstLoad));
+    if(changed){ arrive(data); scheduleTracking(data); }
+    else if(data && typeof data.next_in === 'number' && data.next_in <= 0) tracking(true);   // overdue: still moving on
+    errors = 0;
+    delay = nextDelay(data, changed);
+    if(changed) isFirstChange = false;
+  }catch(e){
+    // keep showing the last card; try again, more slowly while it keeps failing
+    errors++;
+    delay = Math.min(MAX_WAIT_MS, 5000 * Math.pow(1.5, errors - 1)) + Math.random() * JITTER_MS;
+  }
+  schedulePoll(delay);
+}
+
+fitToScreen();
+drawTimeline();
+schedulePoll(0);
+</script>
+</body>
+</html>
