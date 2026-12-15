@@ -16,7 +16,8 @@
    (colour blend) and lifts the black sky very slightly (screen blend).
 
    Switch. Off by default. "Orbital light" at the bottom of the info card turns it on
-   or off; the choice is remembered on that computer. ?sheen=off / ?sheen=on in the address does
+   or off; the choice is remembered on that computer. Under it, "Show sunrise · sunset"
+   plays one sunrise and one sunset in 30 seconds, on demand (click again to stop). ?sheen=off / ?sheen=on in the address does
    the same.
 
    Preview (add to the address):
@@ -217,7 +218,11 @@
   css.textContent =
     '#sheen-ctl{margin-top:auto;margin-bottom:30px;padding-top:12px;border-top:1px solid rgba(255,255,255,.07);pointer-events:auto;cursor:pointer;' +
       'font:7px/1.6 "Courier New",monospace;letter-spacing:.25em;text-transform:uppercase;color:rgba(255,255,255,.32);' +
-      'display:flex;align-items:center;justify-content:space-between;gap:10px;-webkit-user-select:none;user-select:none}' +
+      '-webkit-user-select:none;user-select:none}' +
+    '#sheen-ctl .row{display:flex;align-items:center;justify-content:space-between;gap:10px}' +
+    '#sheen-ctl .demo{display:inline-block;margin-top:9px;padding:3px 7px 2px;border:1px solid rgba(255,255,255,.18);border-radius:2px;' +
+      'color:rgba(255,255,255,.4);transition:border-color .3s,color .3s}' +
+    '#sheen-ctl .demo:hover,#sheen-ctl .demo.play{border-color:rgba(201,138,90,.7);color:rgba(214,150,100,.95)}' +
     '#sheen-ctl .sw{flex:none;width:18px;height:8px;border:1px solid rgba(255,255,255,.35);border-radius:5px;position:relative;transition:border-color .3s}' +
     '#sheen-ctl .sw i{position:absolute;top:1px;left:1px;width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,.45);transition:left .3s,background .3s}' +
     '#sheen-ctl.on .sw{border-color:rgba(201,138,90,.8)}' +
@@ -226,15 +231,22 @@
   document.head.appendChild(css);
   var ctl = document.createElement('div');
   ctl.id = 'sheen-ctl';
-  ctl.innerHTML = '<span class="lb">Orbital light<br><span class="nx"></span></span><span class="sw"><i></i></span>';
-  var nx = ctl.querySelector('.nx');
+  ctl.innerHTML = '<div class="row"><span class="lb">Orbital light<br><span class="nx"></span></span><span class="sw"><i></i></span></div>' +
+    '<span class="demo" role="button">Show sunrise · sunset</span>';
+  var nx = ctl.querySelector('.nx'), demoBtn = ctl.querySelector('.demo');
   function paintCtl() { ctl.classList.toggle('on', on); ctl.title = on ? 'Orbital light on' : 'Orbital light off'; }
   paintCtl();
-  ctl.addEventListener('click', function (e) {
-    var panel = document.getElementById('data-panel');
-    if (panel && parseFloat(getComputedStyle(panel).opacity) < 0.5) return;   // only when the card is showing
+  function cardShowing() { var panel = document.getElementById('data-panel'); return !panel || parseFloat(getComputedStyle(panel).opacity) >= 0.5; }
+  ctl.querySelector('.row').addEventListener('click', function () {
+    if (!cardShowing()) return;                  // only when the card is showing
     on = !on; paintCtl();
     try { localStorage.setItem(STORE, on ? 'on' : 'off'); } catch (err) {}
+  });
+  // a 30-second show: one sunrise, then one sunset, whatever the real ISS is doing and whether the switch is on or off
+  var DEMO = 30000, demoT0 = 0;
+  demoBtn.addEventListener('click', function () {
+    if (!cardShowing()) return;
+    demoT0 = demoT0 ? 0 : Date.now();            // a second click stops it
   });
   (function attach() {
     var panel = document.getElementById('data-panel');
@@ -252,9 +264,12 @@
     requestAnimationFrame(frame);
     if (ts - lastT < 33) return;                  // ~30 fps is plenty for slow light
     var dt = Math.min(0.5, (ts - lastT) / 1000); lastT = ts;
-    master += Math.max(-dt / 1.5, Math.min(dt / 1.5, (on ? 1 : 0) - master));   // 1.5 s fade on toggle
-
     var now = Date.now(), n = nearest(now);
+    var demo = demoT0 && now - demoT0 < DEMO;
+    if (demoT0 && !demo) demoT0 = 0;
+    master += Math.max(-dt / 1.5, Math.min(dt / 1.5, (on || demo ? 1 : 0) - master));   // 1.5 s fade on toggle
+    demoBtn.classList.toggle('play', !!demo);
+    demoBtn.textContent = demo ? 'Showing · ' + Math.ceil((DEMO - (now - demoT0)) / 1000) + ' s' : 'Show sunrise · sunset';
     if (now - lastLabel >= 1000 || !n) {             // live countdown, ticks every second
       lastLabel = now - now % 1000;
       if (n && n.next) {
@@ -264,8 +279,10 @@
           '<br><span style="opacity:.6">at ' + hhmm(n.next.t) + '</span>';
       } else nx.textContent = CYCLE || satrec ? 'ISS in sunlight all orbit' : '';
     }
-    if (!n || master <= 0.001) { tint.style.opacity = glow.style.opacity = '0'; return; }
-    var rise = n.e.rise, u = (now - n.e.t) / HALF;
+    if ((!n && !demo) || master <= 0.001) { tint.style.opacity = glow.style.opacity = '0'; return; }
+    var rise, u;
+    if (demo) { var k = (now - demoT0) / DEMO; rise = k < 0.5; u = (k < 0.5 ? k : k - 0.5) * 4 - 1; }   // 15 s each, -1 → 1
+    else { rise = n.e.rise; u = (now - n.e.t) / HALF; }
     var env = Math.abs(u) >= 1 ? 0 : Math.pow(Math.cos(u * Math.PI / 2), 2);
     // daylight keeps the faintest cool trace; night is pure greyscale
     var inDay = rise ? u > 0 : u < 0;
