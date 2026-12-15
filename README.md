@@ -6,7 +6,7 @@ Every tracked object in Earth orbit, from Sputnik in 1957 to projected constella
 The piece runs by itself: it picks a date on its time ring, slides there, finds an object, moves in to read its record,
 and pulls back out again.
 
-## Current version: 7.6 (`site/`)
+## Current version: 7.7 (`site/`)
 
 This is the version live at [art.ashleyzelinskie.com/crowded-sky](https://art.ashleyzelinskie.com/crowded-sky/).
 `site/` is laid out like the website's root, because the page loads its files by absolute path (`/crowded-sky/...`,
@@ -47,6 +47,18 @@ To run it locally, serve `site/` as the root, for example `cd site && python3 -m
     to the next ISS sunrise or sunset. The choice is remembered in that browser. `?sheen=on` / `?sheen=off` also work;
     `?cycle=120` previews a made-up 2-minute orbit. Under the switch, "Show sunrise · sunset" plays one sunrise and
     one sunset in 1 minute on demand, for showing it to visitors.
+
+### 7.7
+
+- **Starts clean.** After a reload the screen holds black until the background control is running, then fades in at
+  the right shade (it used to flash grey, then darken with the date unchanged). The shade counts the objects launched
+  by the date on screen from the first frame.
+- **Always the full sky.** The full catalog with debris gets up to a minute to arrive (the Space-Track proxy can take
+  20 s or more); failing that, the bundled full snapshot is used before CelesTrak's debris-free "active" list, which
+  is never cached or swapped in by the daily refresh. Without the debris the sky was half as full and the background
+  stayed nearly black.
+- **"Show sunrise · sunset"** under the Orbital light switch plays one sunrise and one sunset in 1 minute, on demand.
+- The companion's "next object" estimate matches the longer date slides.
 
 ## Earlier: v5
 
