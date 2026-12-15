@@ -1514,7 +1514,7 @@ function computeSunECI(t){
 // full catalog incl. debris)  3) CelesTrak GP "active" group  4) bundled v3 snapshot.
 // The cache is a slimmed copy kept in IndexedDB: the ~33,000-object catalog is too big
 // for localStorage (~5 MB), so v4's cache never actually saved.
-const CATALOG_CACHE_KEY = 'crowded-sky-catalog-v5';
+const CATALOG_CACHE_KEY = 'crowded-sky-catalog-v6';   // 7.6: v5 copies may hold the debris-free fallback list; start fresh
 const CATALOG_CACHE_TTL = 24*60*60*1000; // 24 hours
 const CELESTRAK_GP = 'https://celestrak.org/NORAD/elements/gp.php';
 try{ localStorage.removeItem('crowded-sky-catalog-v2'); }catch(e){}
@@ -1619,17 +1619,20 @@ async function loadCatalog(){
   }catch(e){}
 
   // 2–4. Live sources, then the bundled snapshot
+  // 7.6: the proxy can take 20 s or more (Space-Track); with a 15 s limit the piece fell back to CelesTrak's
+  // "active" group, which has no debris, so the sky was half as full and the background stayed nearly black.
+  // Give the full catalog a minute, then prefer the bundled full snapshot over the debris-free list.
   const sources=[
-    ['proxy',     ()=>fetchJSONList('/api/catalog', 15000)],
-    ['celestrak', ()=>fetchJSONList(`${CELESTRAK_GP}?GROUP=active&FORMAT=json`, 15000)],
+    ['proxy',     ()=>fetchJSONList('/api/catalog', 60000)],
     ['snapshot',  loadStaticSnapshot],
+    ['celestrak', ()=>fetchJSONList(`${CELESTRAK_GP}?GROUP=active&FORMAT=json`, 15000)],
   ];
   for(const [label,get] of sources){
     try{
       const gp=await get();
       if(gp.length<100) throw new Error('only '+gp.length+' objects');
       console.log(`[Crowded Sky] Catalog from ${label}: ${gp.length} objects`);
-      if(label!=='snapshot') saveCatalogCache(gp);
+      if(label==='proxy') saveCatalogCache(gp);   // only the full catalog is kept for 24 h
       initObjects(gp.map(g=>gpToObject(g,now)));
       return;
     }catch(e){ console.warn(`[Crowded Sky] ${label} failed:`, e.message); }
@@ -1650,8 +1653,7 @@ let pendingDaily = null;
 async function prepareDailyRefresh(){
   const now = Date.now();
   for(const [label,get] of [
-    ['proxy',     ()=>fetchJSONList('/api/catalog', 30000)],
-    ['celestrak', ()=>fetchJSONList(`${CELESTRAK_GP}?GROUP=active&FORMAT=json`, 30000)],
+    ['proxy',     ()=>fetchJSONList('/api/catalog', 90000)],   // 7.6: full catalog only; never swap in the debris-free list
   ]){
     try{
       const gp = await get();
@@ -1663,7 +1665,7 @@ async function prepareDailyRefresh(){
       return;
     }catch(e){ console.warn(`[Crowded Sky] Daily refresh ${label} failed:`, e.message); }
   }
-  setTimeout(prepareDailyRefresh, 60*60*1000);   // both sources down: try again in an hour, keep the current sky
+  setTimeout(prepareDailyRefresh, 60*60*1000);   // proxy down: try again in an hour, keep the current sky
 }
 function applyDailyRefresh(){
   const p = pendingDaily; pendingDaily = null;
