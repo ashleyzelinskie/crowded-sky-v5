@@ -3105,6 +3105,14 @@ function applyRefinements(){
     if(now-t0>1000){ fps=Math.round(frames*1000/(now-t0)); frames=0; t0=now;
       el.textContent='fps '+fps+'   screen '+innerWidth+'x'+innerHeight+' @'+devicePixelRatio+'x\n'+Object.entries(by).map(([k,b])=>k.padEnd(11)+' slow '+String(b.slow).padStart(4)+' / '+String(b.n).padStart(6)+'   worst '+Math.round(b.max)+'ms').join('\n')+'\n\nlast hitches:\n'+hitches.join('\n'); }
     requestAnimationFrame(f); })(last); })();</script>
+<script>/* 7.6: start from black. For the first few seconds after a reload the sky draws before the background
+   control (story.js bglift) hooks in, so it showed a default grey and then snapped dark. Hold the world under black
+   until that control is running, then fade it in. The corner count and date stay above. */
+(function(){ var c=document.createElement('div'); c.id='start-cover'; c.setAttribute('aria-hidden','true');
+  c.style.cssText='position:fixed;inset:0;background:#000;z-index:5;pointer-events:none;opacity:1;transition:opacity 1.8s ease';
+  document.body.appendChild(c); var t0=Date.now();
+  (function w(){ if(window.__bgPatched || Date.now()-t0>20000){ setTimeout(function(){ c.style.opacity='0'; setTimeout(function(){ c.remove(); },2000); },300); return; } setTimeout(w,100); })();
+})();</script>
 <script src="/crowded-sky/satellite.min.js"></script>
 <script src="/crowded-sky/sheen.js"></script>
 <script src="lock.js"></script>
