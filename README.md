@@ -46,7 +46,7 @@ To run it locally, serve `site/` as the root, for example `cd site && python3 -m
   - **Off by default.** The "Orbital light" switch at the bottom of the record card turns it on, with a live countdown
     to the next ISS sunrise or sunset. The choice is remembered in that browser. `?sheen=on` / `?sheen=off` also work;
     `?cycle=120` previews a made-up 2-minute orbit. Under the switch, "Show sunrise · sunset" plays one sunrise and
-    one sunset in 30 seconds on demand, for showing it to visitors.
+    one sunset in 1 minute on demand, for showing it to visitors.
 
 ## Earlier: v5
 

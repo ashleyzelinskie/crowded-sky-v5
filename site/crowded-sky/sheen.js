@@ -17,7 +17,7 @@
 
    Switch. Off by default. "Orbital light" at the bottom of the info card turns it on
    or off; the choice is remembered on that computer. Under it, "Show sunrise · sunset"
-   plays one sunrise and one sunset in 30 seconds, on demand (click again to stop). ?sheen=off / ?sheen=on in the address does
+   plays one sunrise and one sunset in 1 minute, on demand (click again to stop). ?sheen=off / ?sheen=on in the address does
    the same.
 
    Preview (add to the address):
@@ -242,8 +242,8 @@
     on = !on; paintCtl();
     try { localStorage.setItem(STORE, on ? 'on' : 'off'); } catch (err) {}
   });
-  // a 30-second show: one sunrise, then one sunset, whatever the real ISS is doing and whether the switch is on or off
-  var DEMO = 30000, demoT0 = 0;
+  // a 1-minute show: one sunrise, then one sunset, whatever the real ISS is doing and whether the switch is on or off
+  var DEMO = 60000, demoT0 = 0;
   demoBtn.addEventListener('click', function () {
     if (!cardShowing()) return;
     demoT0 = demoT0 ? 0 : Date.now();            // a second click stops it
@@ -281,7 +281,7 @@
     }
     if ((!n && !demo) || master <= 0.001) { tint.style.opacity = glow.style.opacity = '0'; return; }
     var rise, u;
-    if (demo) { var k = (now - demoT0) / DEMO; rise = k < 0.5; u = (k < 0.5 ? k : k - 0.5) * 4 - 1; }   // 15 s each, -1 → 1
+    if (demo) { var k = (now - demoT0) / DEMO; rise = k < 0.5; u = (k < 0.5 ? k : k - 0.5) * 4 - 1; }   // 30 s each, -1 → 1
     else { rise = n.e.rise; u = (now - n.e.t) / HALF; }
     var env = Math.abs(u) >= 1 ? 0 : Math.pow(Math.cos(u * Math.PI / 2), 2);
     // daylight keeps the faintest cool trace; night is pure greyscale
