@@ -262,12 +262,18 @@
       if (m && m.__bg) m.uniforms.uBgLo.value = window.__bgLo; }
     return c0.apply(this, arguments);
   };
+  // 7.6: count what is launched by the shown date, not what happens to be drawn: right after a reload every object in the
+  // catalogue is drawn for a few seconds, which made the sky start grey and then darken with the date unchanged
+  let ck = null, cn = 0, first = true;
+  const launched = () => { const k = simTime + '|' + objects.length; if (k !== ck) { ck = k; let c = 0;
+      for (let i = 0; i < objects.length; i++) { const o = objects[i]; if ((o.launchMs || estimateLaunchMs(o.norad)) <= simTime) c++; } cn = c; } return cn; };
   (function tick(){ requestAnimationFrame(tick);
     const max = Math.max(1, objects.length + (typeof PROJ_OBJS !== 'undefined' ? PROJ_OBJS.length : 0));
-    const n = (pGeo.drawRange.count || 0) + (typeof projVisibleCount !== 'undefined' ? projVisibleCount : 0);
+    const n = (objects.length ? launched() : (pGeo.drawRange.count || 0)) + (typeof projVisibleCount !== 'undefined' ? projVisibleCount : 0);
     const x = Math.min(1, n / max), KP = [[0, 0], [.155, .06], [.21, .35], [.33, .6], [1, 1]];   // share of the full sky -> grey: flat until ~2021, a clear step in 2022-23 (Starlink), then on to 2036
     let f = 1; for (let k = 1; k < KP.length; k++) if (x <= KP[k][0]) { const [x0, y0] = KP[k - 1], [x1, y1] = KP[k]; f = y0 + (y1 - y0) * (x - x0) / (x1 - x0); break; }
     const target = LO0 + (LO1 - LO0) * f;   // dark until the late 2010s, then climbs with the crowd
+    if (first && objects.length) { window.__bgLo = target; first = false; }   // start at the right shade
     window.__bgLo += (target - window.__bgLo) * .03; { const L = window.__bgLo, v = Math.round(255 * Math.max(0, Math.min(.96, L + .115 * (.93 - L)))); window.__bgGrey = 'rgb(' + v + ',' + v + ',' + v + ')'; } })();
 })();
 (function wander(){
